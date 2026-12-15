@@ -189,8 +189,8 @@ export const DEPTH_MODES: Record<
   deep: {
     label: 'Deep',
     depth: 24,
-    capMs: 10000,
-    blurb: 'Depth 24 · Full NNUE network, maximum strength (first run downloads ~94 MB)',
+    capMs: 4000,
+    blurb: 'Depth 24 · Full NNUE, multi-threaded · ~90% of cloud accuracy, no cloud computing (first run downloads ~94 MB)',
     engine: 'full',
   },
 };

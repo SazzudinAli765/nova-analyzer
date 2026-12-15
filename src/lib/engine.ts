@@ -84,7 +84,11 @@ export class StockfishEngine {
    *   (all CPU cores), else lite single-threaded.
    */
   private engineFile(): string {
-    if (this.variant === 'full') return 'stockfish-19-single.js';
+    // Deep uses the multi-threaded Full NNUE build when isolation allows:
+    // all cores instead of one, which is what made Deep crawl on phones.
+    if (this.variant === 'full') {
+      return window.crossOriginIsolated ? 'stockfish-19.js' : 'stockfish-19-single.js';
+    }
     return window.crossOriginIsolated ? 'stockfish-19-lite.js' : 'stockfish-19-lite-single.js';
   }
 
@@ -184,7 +188,7 @@ export class StockfishEngine {
             // Stockfish's own win/draw/loss model: a better win% than any
             // centipawn curve, and what server reviews are based on.
             this.send('setoption name UCI_ShowWDL value true');
-            if (this.loadedFile === 'stockfish-19-lite.js') {
+            if (this.loadedFile === 'stockfish-19-lite.js' || this.loadedFile === 'stockfish-19.js') {
               const threads = Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4));
               this.send(`setoption name Threads value ${threads}`);
             }
@@ -282,7 +286,8 @@ export class StockfishEngine {
    * build is already cached, so the download bar only shows once.
    */
   async prefetchFull(onProgress: (pct: number, mbDone: number, mbTotal: number) => void): Promise<void> {
-    const url = `${import.meta.env.BASE_URL}engine/stockfish-19-single.wasm`;
+    const wasm = window.crossOriginIsolated ? 'stockfish-19.wasm' : 'stockfish-19-single.wasm';
+    const url = `${import.meta.env.BASE_URL}engine/${wasm}`;
     try {
       if ('caches' in window && (await caches.match(url))) return;
     } catch {

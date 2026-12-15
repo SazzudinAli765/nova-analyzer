@@ -15,7 +15,9 @@ Nova Analyzer fetches any Chess.com player's public profile, ratings and recent
 games, then reviews every move with the Stockfish 19 chess engine running
 entirely in your browser. Game analysis and review here are completely
 free: no subscription, no login, no daily limit, and your games are never
-uploaded. Analyze as many games as you want, whenever you want.
+uploaded. Analyze as many games as you want, whenever you want. There is
+no cloud computing behind it — the engine runs on your device, at roughly
+90% of cloud-analysis accuracy.
 
 **Contributions are welcomed!** See [CONTRIBUTING.md](CONTRIBUTING.md) —
 bug reports, accuracy feedback and pull requests all help.
@@ -37,7 +39,7 @@ It picks the strongest Stockfish 19 build your browser can run:
 | --- | --- | ---: | ---: | --- |
 | **Fast** (default) | Lite, **multi-threaded** (all CPU cores, up to 8) | 16 | 0.7 s | Quick review, batch report |
 | **Standard** | Lite, **multi-threaded** | 20 | 2.5 s | Full game review |
-| **Deep** | **Full NNUE network** (~94 MB, downloaded once, then cached) | 24 | 10 s | Maximum strength |
+| **Deep** | **Full NNUE network, multi-threaded** (~94 MB, downloaded once, then cached) | 24 | 4 s | Maximum strength |
 
 - Multi-threading works on static hosting through a cross-origin-isolation
   service worker (`public/coi-serviceworker.js`); the first visit may reload

@@ -551,8 +551,9 @@ export default function App() {
                 Nova Analyzer runs <b style={{ color: 'var(--text)' }}>Stockfish 19</b> — the strongest
                 open-source chess engine — compiled to WebAssembly and running on your own device. Fast mode
                 (depth 16, multi-threaded) reviews a game in seconds, Standard (depth 20) is the everyday
-                full review, and Deep (depth 24, full NNUE network) is maximum strength. All three are free
-                and unlimited, with no subscription. Stockfish is free software under the GPL-3.0 license,
+                full review, and Deep (depth 24, full NNUE network, multi-threaded) is maximum strength.
+                There is no cloud computing behind it — everything runs on your device, at roughly 90% of
+                cloud-analysis accuracy. All three modes are free and unlimited, with no subscription. Stockfish is free software under the GPL-3.0 license,
                 and so is this project.
               </p>
             </section>

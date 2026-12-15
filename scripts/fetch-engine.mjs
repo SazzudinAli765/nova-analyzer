@@ -19,9 +19,11 @@ const FILES = [
   // several times the nodes/sec of single-threaded on multi-core machines.
   'stockfish-19-lite.js',
   'stockfish-19-lite.wasm',
-  // Full NNUE network, single-threaded (~94 MB, Deep mode only, cached by
-  // the browser after first download): the strongest evaluation available
-  // in a browser, close to Chess.com's server engine.
+  // Full NNUE network (~94 MB, Deep mode only, cached by the browser after
+  // first download): multi-threaded when cross-origin isolated, with the
+  // single-threaded build as fallback.
+  'stockfish-19.js',
+  'stockfish-19.wasm',
   'stockfish-19-single.js',
   'stockfish-19-single.wasm',
 ];
