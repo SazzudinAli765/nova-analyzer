@@ -188,7 +188,10 @@ pub fn move_accuracy(win_loss: f64) -> f64 {
     if win_loss <= 0.0 {
         return 100.0;
     }
-    (103.1668 * (-0.04354 * win_loss).exp() - 3.1669).clamp(0.0, 100.0)
+    // Loss capped at 40 points, same as the web analyzer: past that the
+    // move is simply a blunder and is not scored further toward zero.
+    let loss = win_loss.min(40.0);
+    (103.1668 * (-0.04354 * loss).exp() - 3.1669).clamp(0.0, 100.0)
 }
 
 fn classify(
@@ -260,15 +263,15 @@ fn summarize(moves: &[AnalyzedMove], color: &str, cp_losses: &[f64]) -> PlayerSu
     for m in &mine {
         *counts.entry(m.label.clone()).or_insert(0usize) += 1;
     }
-    let scored: Vec<&&AnalyzedMove> = mine.iter().filter(|m| m.label != "Forced").collect();
+    let scored: Vec<&&AnalyzedMove> = mine.iter().filter(|m| m.label != "Forced" && m.label != "Book").collect();
     let accs: Vec<f64> = scored.iter().map(|m| m.accuracy).collect();
     let accuracy = if accs.is_empty() {
         100.0
     } else {
         let arithmetic = accs.iter().sum::<f64>() / accs.len() as f64;
         let harmonic = accs.len() as f64
-            / accs.iter().map(|a| 1.0 / a.max(1.0)).sum::<f64>();
-        (arithmetic + harmonic) / 2.0
+            / accs.iter().map(|a| 1.0 / a.max(10.0)).sum::<f64>();
+        arithmetic * 0.65 + harmonic * 0.35
     };
     let losses: Vec<f64> = moves
         .iter()

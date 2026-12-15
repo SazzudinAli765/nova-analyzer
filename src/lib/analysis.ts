@@ -63,7 +63,11 @@ export const LABEL_DESCRIPTIONS: Record<MoveLabel, string> = {
 /** Lichess-style per-move accuracy from win-percentage loss. */
 export function moveAccuracy(winLoss: number): number {
   if (winLoss <= 0) return 100;
-  const acc = 103.1668 * Math.exp(-0.04354 * winLoss) - 3.1669;
+  // Loss capped at 40 points: past that the move is simply a blunder, and
+  // Chess.com does not keep scoring it toward zero. Uncapped, a few huge
+  // losses in lost positions dragged the loser's accuracy far below theirs.
+  const loss = Math.min(winLoss, 40);
+  const acc = 103.1668 * Math.exp(-0.04354 * loss) - 3.1669;
   return Math.max(0, Math.min(100, acc));
 }
 
@@ -171,17 +175,18 @@ export function parseGame(pgn: string): ParsedGame {
  * Game accuracy the Lichess/Chess.com way:
  * - Book and Forced moves are not scored (Chess.com excludes theory; counting
  *   92% opening moves was inflating the winner's number).
- * - Aggregation is the average of a volatility-weighted mean (moves in sharp,
- *   swinging positions count more) and the harmonic mean (blunders hurt).
- *   A plain arithmetic mean was the main reason our numbers drifted several
- *   points from Chess.com on the same game.
+ * - Aggregation blends a volatility-weighted mean (moves in sharp, swinging
+ *   positions count more, 65%) with the harmonic mean (blunders hurt, 35%).
+ *   An even blend punished the losing side far more than Chess.com does.
+ * - Moves in decided positions (mover win% under 5 or over 95) count at
+ *   reduced weight: the game is already settled there.
  */
 export function gameAccuracy(accs: number[], weights: number[]): number {
   if (!accs.length) return 100;
   const wSum = weights.reduce((a, b) => a + b, 0) || accs.length;
   const weighted = accs.reduce((a, acc, i) => a + acc * (weights[i] ?? 1), 0) / wSum;
-  const harmonic = accs.length / accs.reduce((a, b) => a + 1 / Math.max(1, b), 0);
-  return (weighted + harmonic) / 2;
+  const harmonic = accs.length / accs.reduce((a, b) => a + 1 / Math.max(10, b), 0);
+  return weighted * 0.65 + harmonic * 0.35;
 }
 
 /** Volatility weight per ply: std-dev of White win% in a window around the move. */
@@ -203,9 +208,14 @@ function summarize(moves: AnalyzedMove[], color: 'w' | 'b', weights: number[]): 
   for (const m of mine) counts[m.label]++;
 
   const scored = mine.filter((m) => m.label !== 'Forced' && m.label !== 'Book');
+  const weightOf = (m: AnalyzedMove) => {
+    const moverWin = color === 'w' ? m.evalBefore.winWhite : 100 - m.evalBefore.winWhite;
+    const decided = moverWin < 5 || moverWin > 95 ? 0.35 : moverWin < 10 || moverWin > 90 ? 0.6 : 1;
+    return (weights[m.ply] ?? 1) * decided;
+  };
   const accuracy = gameAccuracy(
     scored.map((m) => m.accuracy),
-    scored.map((m) => weights[m.ply] ?? 1),
+    scored.map(weightOf),
   );
   const acpl = scored.length ? scored.reduce((a, m) => a + m.cpLoss, 0) / scored.length : 0;
 
@@ -215,7 +225,7 @@ function summarize(moves: AnalyzedMove[], color: 'w' | 'b', weights: number[]): 
     if (inPhase.length >= 2) {
       phaseAccuracy[phase] = gameAccuracy(
         inPhase.map((m) => m.accuracy),
-        inPhase.map((m) => weights[m.ply] ?? 1),
+        inPhase.map(weightOf),
       );
     }
   }

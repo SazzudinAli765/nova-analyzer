@@ -107,10 +107,13 @@ Tuned to land close to Chess.com's Game Review numbers on the same game:
 3. **Book and Forced moves are not scored**, like Chess.com — theory moves
    must not inflate a player's accuracy.
 4. Per-move accuracy uses the Lichess formula
-   `103.1668 · e^(−0.04354 · winLoss) − 3.1669`.
-5. Player accuracy is the average of a **volatility-weighted mean** (moves in
-   sharp, swinging positions count more) and the **harmonic mean** (blunders
-   hurt) — the Lichess/Chess.com aggregation, not a plain average.
+   `103.1668 · e^(−0.04354 · winLoss) − 3.1669`, with win% loss **capped at
+   40 points** — past that the move is simply a blunder and is not scored
+   further toward zero.
+5. Player accuracy blends a **volatility-weighted mean** (moves in sharp,
+   swinging positions count more, 65%) with the **harmonic mean** (blunders
+   hurt, 35%). Moves in **decided positions** (win% under 5 or over 95)
+   count at reduced weight, since the game is already settled there.
 
 > **Honest note:** Chess.com's Game Review uses Stockfish on its servers with
 > a private accuracy model, so numbers can still differ by a point or two.

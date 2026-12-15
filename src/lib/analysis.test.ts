@@ -34,6 +34,9 @@ describe('move accuracy', () => {
     expect(moveAccuracy(5)).toBeGreaterThan(75);
     expect(moveAccuracy(20)).toBeLessThan(50);
     expect(moveAccuracy(60)).toBeGreaterThanOrEqual(0);
+    // Loss is capped at 40: a bigger blunder scores the same, not zero.
+    expect(moveAccuracy(80)).toBeCloseTo(moveAccuracy(40), 10);
+    expect(moveAccuracy(40)).toBeGreaterThan(10);
   });
 });
 
