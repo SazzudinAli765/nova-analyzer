@@ -2,7 +2,7 @@
 
 ### By SazzudinAli
 
-**Analyze any Chess.com game with Stockfish 19 — free, unlimited, no account.**
+**Analyze and review any game with Stockfish 19 — free, unlimited, zero subscription.**
 
 [![Live site](https://img.shields.io/badge/live-nova--analyzer-f5b544)](https://sazzudinali765.github.io/nova-analyzer/)
 [![Engine](https://img.shields.io/badge/engine-Stockfish%2019-009e73)](https://stockfishchess.org/)
@@ -13,11 +13,12 @@
 
 Nova Analyzer fetches any Chess.com player's public profile, ratings and recent
 games, then reviews every move with the Stockfish 19 chess engine running
-entirely in your browser. It is a free, open-source alternative to paywalled
-game review: no login, no daily limit, and your games are never uploaded.
+entirely in your browser. Game analysis and review here are completely
+free: no subscription, no login, no daily limit, and your games are never
+uploaded. Analyze as many games as you want, whenever you want.
 
 **Contributions are welcomed!** See [CONTRIBUTING.md](CONTRIBUTING.md) —
-bug reports, accuracy comparisons and pull requests all help.
+bug reports, accuracy feedback and pull requests all help.
 
 ---
 
@@ -35,8 +36,8 @@ It picks the strongest Stockfish 19 build your browser can run:
 | Mode | Engine build | Depth | Time / position | Best for |
 | --- | --- | ---: | ---: | --- |
 | **Fast** (default) | Lite, **multi-threaded** (all CPU cores, up to 8) | 16 | 0.7 s | Quick review, batch report |
-| **Standard** | Lite, **multi-threaded** | 20 | 2.5 s | Chess.com-like review |
-| **Deep** | **Full NNUE network** (~94 MB, downloaded once, then cached) | 24 | 10 s | Maximum strength, closest to Chess.com server analysis |
+| **Standard** | Lite, **multi-threaded** | 20 | 2.5 s | Full game review |
+| **Deep** | **Full NNUE network** (~94 MB, downloaded once, then cached) | 24 | 10 s | Maximum strength |
 
 - Multi-threading works on static hosting through a cross-origin-isolation
   service worker (`public/coi-serviceworker.js`); the first visit may reload
@@ -96,7 +97,7 @@ Move quality is **never shown by color alone**:
 
 ## How accuracy works
 
-Tuned to land close to Chess.com's Game Review numbers on the same game:
+Accuracy is based on win-percentage loss per move:
 
 1. Each position is evaluated before and after the move; evaluations become
    win percentages (Lichess curve), with eval **capped at ±1000 cp** — beyond
@@ -104,7 +105,7 @@ Tuned to land close to Chess.com's Game Review numbers on the same game:
    win% loss. Forced mates are capped the same way.
 2. The engine's own top move always scores **0 loss** (any gap there is search
    noise between two independent searches).
-3. **Book and Forced moves are not scored**, like Chess.com — theory moves
+3. **Book and Forced moves are not scored** — theory moves
    must not inflate a player's accuracy.
 4. Per-move accuracy uses the Lichess formula
    `103.1668 · e^(−0.04354 · winLoss) − 3.1669`, with win% loss **capped at
@@ -115,10 +116,9 @@ Tuned to land close to Chess.com's Game Review numbers on the same game:
    hurt, 35%). Moves in **decided positions** (win% under 5 or over 95)
    count at reduced weight, since the game is already settled there.
 
-> **Honest note:** Chess.com's Game Review uses Stockfish on its servers with
-> a private accuracy model, so numbers can still differ by a point or two.
-> With the Full NNUE network in Deep mode, best moves and accuracy get as
-> close as a browser engine can.
+> **Note:** Accuracy is a model, not a measurement — different tools can
+> legitimately differ by a few points on the same game. Deep mode, with the
+> Full NNUE network, gives the most reliable numbers here.
 
 ## Backend + terminal (Rust)
 
@@ -191,12 +191,11 @@ npm run build   # production build into dist/
 
 ## Contributing
 
-**Contributions are welcome!** Bug reports, accuracy comparisons against
-Chess.com's review, engine improvements, accessibility fixes and new features
-are all appreciated. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, project
-layout and pull-request guidelines. Found a game where our accuracy is far
-from Chess.com's? Open an issue with the game link and both numbers — those
-reports directly improve the model.
+**Contributions are welcome!** Bug reports, accuracy feedback, engine
+improvements, accessibility fixes and new features are all appreciated. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for setup, project layout and pull-request
+guidelines. Found a game where the accuracy looks wrong? Open an issue with
+the game link and the numbers — those reports directly improve the model.
 
 ## Privacy
 

@@ -1,6 +1,6 @@
 /**
  * Game analysis: labels, accuracy and summaries.
- * Accuracy is tuned to land close to Chess.com's Game Review — see the
+ * Accuracy model — see the
  * README "How accuracy works" section for the exact method.
  */
 import { Chess } from 'chess.js';
@@ -64,8 +64,8 @@ export const LABEL_DESCRIPTIONS: Record<MoveLabel, string> = {
 export function moveAccuracy(winLoss: number): number {
   if (winLoss <= 0) return 100;
   // Loss capped at 40 points: past that the move is simply a blunder, and
-  // Chess.com does not keep scoring it toward zero. Uncapped, a few huge
-  // losses in lost positions dragged the loser's accuracy far below theirs.
+  // past that the move is simply a blunder. Uncapped, a few huge
+  // losses in lost positions dragged the loser's accuracy far too low.
   const loss = Math.min(winLoss, 40);
   const acc = 103.1668 * Math.exp(-0.04354 * loss) - 3.1669;
   return Math.max(0, Math.min(100, acc));
@@ -172,12 +172,12 @@ export function parseGame(pgn: string): ParsedGame {
 }
 
 /**
- * Game accuracy the Lichess/Chess.com way:
- * - Book and Forced moves are not scored (Chess.com excludes theory; counting
+ * Game accuracy:
+ * - Book and Forced moves are not scored (counting
  *   92% opening moves was inflating the winner's number).
  * - Aggregation blends a volatility-weighted mean (moves in sharp, swinging
  *   positions count more, 65%) with the harmonic mean (blunders hurt, 35%).
- *   An even blend punished the losing side far more than Chess.com does.
+ *   An even blend punished the losing side far too much.
  * - Moves in decided positions (mover win% under 5 or over 95) count at
  *   reduced weight: the game is already settled there.
  */
@@ -268,7 +268,7 @@ export async function analyzeGame(game: ChessGame, opts: AnalyzeOptions): Promis
       const playedBest = before.bestMoveUci === parsed.ucis[ply];
       // The engine's own top move cannot lose win%: any gap here is search
       // noise between two independent searches, and counting it punished
-      // best moves (and inflated/deflated both players vs Chess.com).
+      // best moves.
       const winLoss = playedBest ? 0 : Math.max(0, winBefore - winAfter);
 
       const cpBefore = color === 'w' ? cpForLoss(before) : -cpForLoss(before);

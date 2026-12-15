@@ -183,14 +183,14 @@ export const DEPTH_MODES: Record<
     label: 'Standard',
     depth: 20,
     capMs: 2500,
-    blurb: 'Depth 20 · multi-threaded, Chess.com-like review',
+    blurb: 'Depth 20 · multi-threaded, full game review',
     engine: 'lite',
   },
   deep: {
     label: 'Deep',
     depth: 24,
     capMs: 10000,
-    blurb: 'Depth 24 · Full NNUE network, maximum strength',
+    blurb: 'Depth 24 · Full NNUE network, maximum strength (first run downloads ~94 MB)',
     engine: 'full',
   },
 };

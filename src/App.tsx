@@ -290,12 +290,13 @@ export default function App() {
           <>
             <section className="hero">
               <h1>
-                Analyze any Chess.com game with <span className="accent">Stockfish 19</span> — free,
-                unlimited.
+                Analyze and review any game with <span className="accent">Stockfish 19</span> — free,
+                unlimited, zero subscription.
               </h1>
               <p>
                 Enter a username to fetch the player’s profile, ratings and recent games, then get a full
-                move-by-move review: accuracy, blunders, best moves and critical moments.
+                move-by-move review: accuracy, blunders, best moves and critical moments. Every game,
+                every day — no account, no paywall, no limits.
               </p>
               {searchForm((name) => go('analyze', name.trim()))}
               {demoChips((name) => go('analyze', name))}
@@ -323,7 +324,7 @@ export default function App() {
                 <h3>3. Private by design</h3>
                 <p>
                   The engine runs in your browser. Your games are never uploaded, there is no account, and
-                  there is no daily limit.
+                  there is no daily limit and no subscription, ever.
                 </p>
               </div>
             </section>
@@ -535,9 +536,10 @@ export default function App() {
                 About <span className="accent">Nova Analyzer</span>
               </h1>
               <p>
-                A free, open-source Chess.com game analyzer{' '}
-                <b style={{ color: 'var(--text)' }}>by SazzudinAli</b>. No account, no daily limit, no uploads
-                — the engine runs entirely in your browser.
+                A free, open-source game analyzer and review tool{' '}
+                <b style={{ color: 'var(--text)' }}>by SazzudinAli</b>. Unlimited analysis with zero
+                subscription cost — no account, no daily limit, no uploads. The engine runs entirely in
+                your browser.
               </p>
             </section>
 
@@ -547,11 +549,11 @@ export default function App() {
               </h2>
               <p className="muted about-text">
                 Nova Analyzer runs <b style={{ color: 'var(--text)' }}>Stockfish 19</b> — the strongest
-                open-source chess engine — compiled to WebAssembly. Chess.com’s own Game Review uses Stockfish
-                on its servers with a private accuracy model, so labels here can differ by a few points, but
-                the best moves agree almost always. Deep mode (depth 22) gets closest to server analysis; Fast
-                mode (depth 14) is built for batch reports. Stockfish is free software under the GPL-3.0
-                license, and so is this project.
+                open-source chess engine — compiled to WebAssembly and running on your own device. Fast mode
+                (depth 16, multi-threaded) reviews a game in seconds, Standard (depth 20) is the everyday
+                full review, and Deep (depth 24, full NNUE network) is maximum strength. All three are free
+                and unlimited, with no subscription. Stockfish is free software under the GPL-3.0 license,
+                and so is this project.
               </p>
             </section>
 
@@ -562,8 +564,9 @@ export default function App() {
               <p className="muted about-text">
                 Each position is evaluated before and after your move. The evaluation is converted to a win
                 percentage, and the drop decides the label — from Brilliant and Best down to Inaccuracy,
-                Mistake and Blunder. Accuracy combines the arithmetic and harmonic means of per-move scores,
-                the same approach Lichess uses, so one blunder hurts more than several small slips. Opening,
+                Mistake and Blunder. Accuracy blends a volatility-weighted mean with the harmonic mean of per-move scores,
+                so one blunder hurts more than several small slips, while moves in already-decided
+                positions count less. Opening,
                 middlegame and endgame accuracy are tracked separately, and the five biggest win-chance drops
                 become your critical moments.
               </p>

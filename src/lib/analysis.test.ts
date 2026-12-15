@@ -13,7 +13,7 @@ describe('win percentage', () => {
   });
 });
 
-describe('accuracy caps (Chess.com parity)', () => {
+describe('accuracy caps', () => {
   it('caps eval at +/-1000cp so decided positions stop inflating loss', () => {
     expect(winPercentFromCp(5000)).toBeCloseTo(winPercentFromCp(1000), 10);
     expect(winPercentFromCp(-5000)).toBeCloseTo(winPercentFromCp(-1000), 10);

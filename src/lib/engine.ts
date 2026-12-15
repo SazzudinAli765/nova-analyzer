@@ -8,10 +8,9 @@ import type { EngineLine, EngineVariant, PositionEval } from './types';
  */
 
 export function winPercentFromCp(cp: number): number {
-  // Lichess win-percentage curve, eval capped at +/-10 pawns like Chess.com's
-  // expected-points model: beyond that the position is decided and extra
+  // Lichess win-percentage curve, eval capped at +/-10 pawns: beyond that the position is decided and extra
   // centipawns must not keep inflating win% loss (that was dragging the
-  // losing player's accuracy far below Chess.com's number).
+  // losing player's accuracy far too low).
   const capped = Math.max(-1000, Math.min(1000, cp));
   return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * capped)) - 1);
 }
@@ -166,7 +165,14 @@ export class StockfishEngine {
     if (!this.ready) {
       this.ready = new Promise<void>((resolve, reject) => {
         const worker = this.ensureWorker();
-        const timeout = setTimeout(() => reject(new Error('Stockfish took too long to start.')), 30_000);
+        // Deep's Full NNUE build is ~94 MB: on a phone connection the first
+        // download alone can take minutes, so it gets a long window. A
+        // short timeout here was what left Deep stuck on "took too long".
+        const limitMs = this.variant === 'full' ? 240_000 : 60_000;
+        const timeout = setTimeout(
+          () => reject(new Error('Stockfish took too long to start. Check your connection and try again.')),
+          limitMs,
+        );
         const handler = (ev: MessageEvent) => {
           const line = String(ev.data);
           if (line.startsWith('id name ')) this.engineName = line.slice('id name '.length).trim();
@@ -187,6 +193,19 @@ export class StockfishEngine {
         };
         worker.addEventListener('message', handler);
         this.send('uci');
+      }).catch((err: Error) => {
+        // Never cache a failed start — that wedged the engine until reload.
+        this.worker?.terminate();
+        this.worker = null;
+        this.ready = null;
+        if (this.variant === 'full') {
+          // Full NNUE could not load (slow network / low memory): fall back
+          // to the multi-threaded lite build at the same depth instead of
+          // failing the whole review.
+          this.variant = 'lite';
+          return this.init();
+        }
+        throw err;
       });
     }
     return this.ready;
