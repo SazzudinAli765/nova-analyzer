@@ -7,6 +7,7 @@
 [![Live site](https://img.shields.io/badge/live-nova--analyzer-f5b544)](https://sazzudinali765.github.io/nova-analyzer/)
 [![Engine](https://img.shields.io/badge/engine-Stockfish%2019-009e73)](https://stockfishchess.org/)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+[![CI](https://github.com/SazzudinAli765/nova-analyzer/actions/workflows/deploy.yml/badge.svg)](https://github.com/SazzudinAli765/nova-analyzer/actions/workflows/deploy.yml)
 
 **Live site:** https://sazzudinali765.github.io/nova-analyzer/
 
