@@ -7,9 +7,11 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 #[derive(Debug, Clone)]
 pub struct Line {
+    // Principal variation; kept for API/JSON consumers of the analysis.
     pub cp_white: Option<i32>,
     pub mate_white: Option<i32>,
     pub best_uci: Option<String>,
+    #[allow(dead_code)]
     pub pv: Vec<String>,
 }
 
@@ -22,8 +24,10 @@ pub struct PositionEval {
 }
 
 pub fn win_percent(cp: f64) -> f64 {
-    // Lichess win% curve.
-    50.0 + 50.0 * (2.0 / (1.0 + (-0.00368208 * cp).exp()) - 1.0)
+    // Lichess win% curve, eval capped at +/-1000cp like the web engine:
+    // decided positions must not keep inflating win% loss.
+    let capped = cp.clamp(-1000.0, 1000.0);
+    50.0 + 50.0 * (2.0 / (1.0 + (-0.00368208 * capped).exp()) - 1.0)
 }
 
 fn eval_win_white(cp_white: Option<i32>, mate_white: Option<i32>) -> f64 {
@@ -116,7 +120,9 @@ impl Engine {
             .map(|n| n.get())
             .unwrap_or(1);
         engine.send(&format!("setoption name Threads value {threads}"))?;
-        engine.send("setoption name Hash value 256")?;
+        engine.send("setoption name Hash value 512")?;
+        // Stockfish's own win/draw/loss model, same as the web engine.
+        engine.send("setoption name UCI_ShowWDL value true")?;
         engine.send("isready")?;
         loop {
             if engine.read_line()?.trim() == "readyok" {
@@ -149,7 +155,7 @@ impl Engine {
         self.send(&format!("go depth {depth} movetime {cap_ms}"))?;
 
         let mut lines: Vec<Option<Line>> = vec![None; multi_pv as usize];
-        let mut best_move: Option<String> = None;
+        let mut best_move: Option<String>;
         loop {
             let line = self.read_line()?;
             let line = line.trim();

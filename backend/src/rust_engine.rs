@@ -1,16 +1,17 @@
 //! Nova's built-in Rust chess engine.
 //!
 //! Minimal resources: one small binary, no downloads, no external Stockfish
-//! needed. Alpha-beta search with transposition table, quiescence search,
-//! MVV-LVA + killer move ordering and piece-square evaluation, written in
-//! Rust for native speed. For maximum strength the CLI can still drive
-//! native Stockfish with `--engine stockfish`.
+//! needed. Search: iterative deepening, principal-variation search, null-move
+//! pruning, late-move reductions, check extensions, quiescence search with
+//! delta pruning, a fixed-size transposition table, and MVV-LVA + killer +
+//! history move ordering over piece-square evaluation. Written in Rust for
+//! native speed. For maximum strength the CLI can still drive native
+//! Stockfish with `--engine stockfish`.
 
 use shakmaty::fen::Fen;
 use shakmaty::uci::UciMove;
 use shakmaty::zobrist::Zobrist64;
 use shakmaty::{CastlingMode, Chess, Color, EnPassantMode, Move, Position, Role, Square};
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use crate::engine::{win_percent, Line, PositionEval};
@@ -143,15 +144,19 @@ enum Bound {
 
 #[derive(Clone)]
 struct TtEntry {
+    key: u64,
     depth: u32,
     score: i32,
     bound: Bound,
     best: Option<Move>,
 }
 
+const TT_SIZE: usize = 1 << 20; // ~1M entries, fixed memory, no hashing cost
+
 pub struct RustEngine {
-    tt: HashMap<u64, TtEntry>,
+    tt: Vec<Option<TtEntry>>,
     killers: [[Option<Move>; 2]; 128],
+    history: [[i32; 64]; 64],
     nodes: u64,
     deadline: Instant,
     stopped: bool,
@@ -161,8 +166,9 @@ pub struct RustEngine {
 impl RustEngine {
     pub fn new() -> Self {
         RustEngine {
-            tt: HashMap::with_capacity(1 << 16),
+            tt: vec![None; TT_SIZE],
             killers: [[None, None]; 128],
+            history: [[0; 64]; 64],
             nodes: 0,
             deadline: Instant::now(),
             stopped: false,
@@ -196,7 +202,8 @@ impl RustEngine {
                 }
             }
             let _ = pos;
-            0
+            // Quiet moves that caused cutoffs before get searched earlier.
+            m.from().map_or(0, |from| self.history[from as usize][m.to() as usize])
         };
         moves.sort_by_key(|m| -score(m));
     }
@@ -225,6 +232,12 @@ impl RustEngine {
             .collect();
         self.order_moves(pos, &mut moves, &None, ply);
         for mv in moves {
+            // Delta pruning: even winning the captured piece cannot raise
+            // alpha, so this capture cannot matter.
+            let captured = mv.capture().map(material).unwrap_or(0);
+            if stand_pat + captured + 200 < alpha && mv.promotion().is_none() {
+                continue;
+            }
             let next = pos.clone().play(mv).expect("legal move");
             let score = -self.quiescence(&next, -beta, -alpha, ply + 1);
             if self.stopped {
@@ -251,7 +264,7 @@ impl RustEngine {
         }
 
         let key: u64 = pos.zobrist_hash::<Zobrist64>(EnPassantMode::Legal).0;
-        let tt_entry = self.tt.get(&key).cloned();
+        let tt_entry = self.tt[(key as usize) & (TT_SIZE - 1)].clone().filter(|e| e.key == key);
         if let Some(entry) = &tt_entry {
             if entry.depth >= depth && ply > 0 {
                 match entry.bound {
@@ -259,6 +272,23 @@ impl RustEngine {
                     Bound::Lower if entry.score >= beta => return entry.score,
                     Bound::Upper if entry.score <= alpha => return entry.score,
                     _ => {}
+                }
+            }
+        }
+
+        let in_check = pos.is_check();
+
+        // Null-move pruning: if passing still beats beta, this position is
+        // too good to need a full search. Skipped in check and near mate.
+        if depth >= 3 && ply > 0 && !in_check && beta.abs() < MATE - 1000 {
+            if let Ok(passed) = pos.clone().swap_turn() {
+                let reduction = 2 + depth / 4;
+                let score = -self.search(&passed, depth - 1 - reduction, -beta, -beta + 1, ply + 1);
+                if self.stopped {
+                    return 0;
+                }
+                if score >= beta {
+                    return beta;
                 }
             }
         }
@@ -282,9 +312,37 @@ impl RustEngine {
         let alpha_orig = alpha;
         let mut best_score = -INF;
         let mut best_move: Option<Move> = None;
-        for mv in moves {
+        // Searching in check is forcing: extend one ply so tactics resolve.
+        let extension = u32::from(in_check);
+        for (index, mv) in moves.into_iter().enumerate() {
             let next = pos.clone().play(mv.clone()).expect("legal move");
-            let score = -self.search(&next, depth - 1, -beta, -alpha, ply + 1);
+            let gives_check = next.is_check();
+            let quiet = mv.capture().is_none() && mv.promotion().is_none();
+
+            // Late-move reduction: quiet moves ordered late are unlikely to
+            // be best, so prove it cheaply first; re-search if surprised.
+            let reduction = if depth >= 3 && index >= 3 && quiet && !in_check && !gives_check {
+                1 + u32::from(index >= 8)
+            } else {
+                0
+            };
+            let child_depth = (depth - 1 + extension).saturating_sub(reduction);
+
+            // Principal-variation search: first move full window, the rest
+            // null-window until one proves it can raise alpha.
+            let mut score = if index == 0 {
+                -self.search(&next, child_depth, -beta, -alpha, ply + 1)
+            } else {
+                let probe = -self.search(&next, child_depth, -alpha - 1, -alpha, ply + 1);
+                if probe > alpha && probe < beta {
+                    -self.search(&next, depth - 1 + extension, -beta, -alpha, ply + 1)
+                } else {
+                    probe
+                }
+            };
+            if reduction > 0 && score > alpha {
+                score = -self.search(&next, depth - 1 + extension, -beta, -alpha, ply + 1);
+            }
             if self.stopped {
                 return 0;
             }
@@ -296,10 +354,15 @@ impl RustEngine {
                 alpha = score;
             }
             if alpha >= beta {
-                if mv.capture().is_none() && ply < 128 {
-                    if self.killers[ply][0].as_ref() != Some(&mv) {
+                if quiet {
+                    if ply < 128 && self.killers[ply][0].as_ref() != Some(&mv) {
                         self.killers[ply][1] = self.killers[ply][0].clone();
-                        self.killers[ply][0] = Some(mv);
+                        self.killers[ply][0] = Some(mv.clone());
+                    }
+                    let bonus = (depth * depth) as i32;
+                    if let Some(from) = mv.from() {
+                        let cell = &mut self.history[from as usize][mv.to() as usize];
+                        *cell += bonus - *cell * bonus.abs() / 16_384;
                     }
                 }
                 break;
@@ -313,15 +376,13 @@ impl RustEngine {
         } else {
             Bound::Exact
         };
-        self.tt.insert(
+        self.tt[(key as usize) & (TT_SIZE - 1)] = Some(TtEntry {
             key,
-            TtEntry {
-                depth,
-                score: best_score,
-                bound,
-                best: best_move,
-            },
-        );
+            depth,
+            score: best_score,
+            bound,
+            best: best_move,
+        });
         best_score
     }
 
