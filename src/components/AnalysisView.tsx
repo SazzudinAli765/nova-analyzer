@@ -20,6 +20,7 @@ import {
 import type { ChessGame, DepthMode, GameAnalysis, MoveLabel } from '../lib/types';
 import { LabelIcon } from './LabelIcon';
 import { DEPTH_MODES } from '../lib/types';
+import { engine } from '../lib/engine';
 import {
   LABEL_COLORS,
   LABEL_ORDER,
@@ -44,6 +45,7 @@ export function AnalysisView({ game, username, depthMode, setDepthMode, cached, 
   const [analysis, setAnalysis] = useState<GameAnalysis | null>(cached ?? null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState<{ pct: number; mbDone: number; mbTotal: number } | null>(null);
   const [ply, setPly] = useState(-1);
   const playerColor = game.white.username.toLowerCase() === username.toLowerCase() ? 'white' : 'black';
   const [orientation, setOrientation] = useState<'white' | 'black'>(playerColor);
@@ -65,8 +67,20 @@ export function AnalysisView({ game, username, depthMode, setDepthMode, cached, 
       const controller = new AbortController();
       abortRef.current = controller;
       setError(null);
-      setProgress({ done: 0, total: 1 });
       try {
+        if (DEPTH_MODES[mode].engine === 'full') {
+          // Deep's Full NNUE build downloads once (~94 MB) with a visible
+          // bar; options stay locked until it is ready.
+          let shown = false;
+          await engine.prefetchFull((pct, mbDone, mbTotal) => {
+            if (runIdRef.current !== runId) return;
+            shown = true;
+            setDownloading({ pct, mbDone, mbTotal });
+          });
+          if (shown && runIdRef.current === runId) setDownloading(null);
+          if (runIdRef.current !== runId) return;
+        }
+        setProgress({ done: 0, total: 1 });
         const result = await analyzeGame(game, {
           depth: DEPTH_MODES[mode].depth,
           capMs: DEPTH_MODES[mode].capMs,
@@ -88,7 +102,10 @@ export function AnalysisView({ game, username, depthMode, setDepthMode, cached, 
           setError(err instanceof Error ? err.message : 'Analysis failed. Try again.');
         }
       } finally {
-        if (runIdRef.current === runId) setProgress(null);
+        if (runIdRef.current === runId) {
+          setProgress(null);
+          setDownloading(null);
+        }
       }
     },
     [game, onAnalyzed],
@@ -186,14 +203,23 @@ export function AnalysisView({ game, username, depthMode, setDepthMode, cached, 
             key={mode}
             className={`depth-option${depthMode === mode ? ' active' : ''}`}
             onClick={() => changeDepth(mode)}
-            disabled={progress !== null && depthMode === mode}
+            disabled={downloading !== null || (progress !== null && depthMode === mode)}
           >
             <b>{DEPTH_MODES[mode].label}</b>
             <span>{DEPTH_MODES[mode].blurb}</span>
           </button>
         ))}
-        {progress ? (
-          <button className="btn" onClick={() => abortRef.current?.abort()}>
+        {progress || downloading ? (
+          <button
+            className="btn"
+            onClick={() => {
+              runIdRef.current++;
+              abortRef.current?.abort();
+              setDownloading(null);
+              setProgress(null);
+              setError('Analysis cancelled. Press Analyze to run it again.');
+            }}
+          >
             <Square size={16} /> Cancel
           </button>
         ) : (
@@ -202,6 +228,28 @@ export function AnalysisView({ game, username, depthMode, setDepthMode, cached, 
           </button>
         )}
       </div>
+
+      {downloading && (
+        <div className="progress-wrap" aria-live="polite">
+          <div
+            className="progress-track"
+            role="progressbar"
+            aria-valuenow={downloading.pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Deep engine download progress"
+          >
+            <div className="progress-fill" style={{ width: `${downloading.pct}%` }} />
+          </div>
+          <div className="progress-text">
+            <span>
+              Downloading Deep engine… {downloading.mbDone.toFixed(0)} of {downloading.mbTotal.toFixed(0)} MB
+            </span>
+            <span className="progress-pct">{downloading.pct}%</span>
+            <span>One time only — cached after this</span>
+          </div>
+        </div>
+      )}
 
       {progress &&
         (() => {

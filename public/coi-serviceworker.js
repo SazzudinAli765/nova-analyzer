@@ -5,11 +5,27 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
+const ENGINE_CACHE = 'nova-engine-v1';
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') return;
+  const isEngine = new URL(request.url).pathname.includes('/engine/');
   event.respondWith(
-    fetch(request)
+    (async () => {
+      // Engine builds (Deep's Full NNUE is ~94 MB) are cached after the
+      // first download, so Deep starts instantly on later visits.
+      if (isEngine) {
+        const cached = await caches.match(request);
+        if (cached) return cached;
+      }
+      const response = await fetch(request);
+      if (isEngine && response.ok) {
+        const cache = await caches.open(ENGINE_CACHE);
+        cache.put(request, response.clone());
+      }
+      return response;
+    })()
       .then((response) => {
         if (response.status === 0) return response;
         const headers = new Headers(response.headers);

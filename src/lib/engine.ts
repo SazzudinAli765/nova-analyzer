@@ -276,6 +276,49 @@ export class StockfishEngine {
     return result;
   }
 
+  /**
+   * Download the Full NNUE build with progress, into the same cache the
+   * service worker serves the worker from. Resolves instantly when the
+   * build is already cached, so the download bar only shows once.
+   */
+  async prefetchFull(onProgress: (pct: number, mbDone: number, mbTotal: number) => void): Promise<void> {
+    const url = `${import.meta.env.BASE_URL}engine/stockfish-19-single.wasm`;
+    try {
+      if ('caches' in window && (await caches.match(url))) return;
+    } catch {
+      /* cache unavailable: fall through to download */
+    }
+    const res = await fetch(url);
+    if (!res.ok || !res.body) throw new Error('Could not download the Deep engine. Check your connection.');
+    const total = Number(res.headers.get('content-length') ?? 99_169_054);
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let done = 0;
+    for (;;) {
+      const { done: finished, value } = await reader.read();
+      if (finished) break;
+      if (value) {
+        chunks.push(value);
+        done += value.length;
+        onProgress(Math.min(99, Math.floor((done / total) * 100)), done / 1_000_000, total / 1_000_000);
+      }
+    }
+    try {
+      if ('caches' in window) {
+        const cache = await caches.open('nova-engine-v1');
+        await cache.put(
+          url,
+          new Response(new Blob(chunks as BlobPart[]), {
+            headers: { 'Content-Type': 'application/wasm' },
+          }),
+        );
+      }
+    } catch {
+      /* caching is best-effort; the HTTP cache still helps */
+    }
+    onProgress(100, total / 1_000_000, total / 1_000_000);
+  }
+
   stop() {
     if (this.pending) this.send('stop');
   }
