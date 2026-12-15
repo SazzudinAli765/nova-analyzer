@@ -203,22 +203,35 @@ export function AnalysisView({ game, username, depthMode, setDepthMode, cached, 
         )}
       </div>
 
-      {progress && (
-        <div className="progress-wrap" aria-live="polite">
-          <div className="progress-track">
-            <div
-              className="progress-fill"
-              style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }}
-            />
-          </div>
-          <div className="progress-text">
-            <span>
-              Stockfish 19 analyzing… position {progress.done} of {progress.total}
-            </span>
-            <span>Depth {DEPTH_MODES[depthMode].depth} · runs in your browser</span>
-          </div>
-        </div>
-      )}
+      {progress &&
+        (() => {
+          // Live percentage. It holds at 99% while the final deeper
+          // re-checks run, so a full bar never claims "done" early.
+          const pct = progress.total
+            ? Math.min(99, Math.floor((progress.done / progress.total) * 100))
+            : 0;
+          return (
+            <div className="progress-wrap" aria-live="polite">
+              <div
+                className="progress-track"
+                role="progressbar"
+                aria-valuenow={pct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Analysis progress"
+              >
+                <div className="progress-fill" style={{ width: `${pct}%` }} />
+              </div>
+              <div className="progress-text">
+                <span>
+                  Stockfish 19 analyzing… position {progress.done} of {progress.total}
+                </span>
+                <span className="progress-pct">{pct}%</span>
+                <span>Depth {DEPTH_MODES[depthMode].depth} · runs in your browser</span>
+              </div>
+            </div>
+          );
+        })()}
       {error && <div className="error-banner">{error}</div>}
 
       <div className="analysis-grid">

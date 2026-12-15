@@ -709,6 +709,12 @@ a:hover {
   background: var(--accent);
   transition: width 200ms ease;
 }
+.progress-pct {
+  color: var(--accent);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
 .progress-text {
   color: var(--muted);
   font-size: 13.5px;
