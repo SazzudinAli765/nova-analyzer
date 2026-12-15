@@ -1,0 +1,17 @@
+Stockfish 19 chess engine (lite, single-threaded WebAssembly build)
+====================================================================
+
+The files stockfish-19-lite-single.js and stockfish-19-lite-single.wasm
+served from this folder are downloaded at build time, unmodified, from the
+official `stockfish` npm package version 19.0.2:
+  https://www.npmjs.com/package/stockfish
+
+Stockfish.js is the WebAssembly port of Stockfish by Nathan Rugg:
+  https://github.com/nmrugg/stockfish.js
+
+Upstream engine: Stockfish 19 by the Stockfish developers:
+  https://github.com/official-stockfish/Stockfish
+
+License: GNU General Public License v3 or later (see ../../LICENSE).
+The engine runs unmodified as a separate program in a Web Worker and is
+only communicated with over the UCI protocol.

@@ -1,0 +1,27 @@
+/* Cross-origin isolation on static hosts (GitHub Pages cannot set headers).
+ * Adds COOP/COEP to every response so SharedArrayBuffer works and the
+ * multi-threaded Stockfish build can use all CPU cores.
+ * Based on the well-known coi-serviceworker pattern (MIT). */
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') return;
+  event.respondWith(
+    fetch(request)
+      .then((response) => {
+        if (response.status === 0) return response;
+        const headers = new Headers(response.headers);
+        headers.set('Cross-Origin-Embedder-Policy', 'credentialless');
+        headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+        headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
+        return new Response(response.body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+        });
+      })
+      .catch((err) => console.error(err)),
+  );
+});

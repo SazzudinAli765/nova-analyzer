@@ -1,0 +1,2 @@
+# Rust backend is first-party code — count it in GitHub language stats.
+backend/**/*.rs linguist-detectable=true linguist-vendored=false linguist-generated=false

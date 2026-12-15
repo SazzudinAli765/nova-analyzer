@@ -1,0 +1,9 @@
+node_modules/
+dist/
+# Stockfish engine files are downloaded at build time by scripts/fetch-engine.mjs
+public/engine/*.js
+public/engine/*.wasm
+*.local
+.DS_Store
+*.tsbuildinfo
+backend/target/
